@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Church Audio Analyzer</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0a0c0e; color: #c8d0d8; font-family: 'Courier New', monospace; min-height: 100vh; }
+  button { font-family: 'Courier New', monospace; cursor: pointer; border: none; }
+  .header { background: #111418; border-bottom: 2px solid #1e2530; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; }
+  .header-sub { font-size: 11px; color: #5a6370; letter-spacing: 3px; text-transform: uppercase; }
+  .header-title { font-size: 17px; font-weight: bold; color: #00e676; letter-spacing: 1px; }
+  .header-status { text-align: right; }
+  .header-status-label { font-size: 10px; color: #5a6370; }
+  .status-on { font-size: 12px; color: #00e676; font-weight: bold; }
+  .status-off { font-size: 12px; color: #5a6370; font-weight: bold; }
+  .content { padding: 12px 14px; max-width: 480px; margin: 0 auto; }
+  .btn-row { display: flex; gap: 8px; margin-bottom: 12px; }
+  .btn-mic { flex: 1; padding: 10px 0; border-radius: 6px; font-weight: bold; font-size: 13px; letter-spacing: 1px; }
+  .btn-mic-on { background: #3a0a0a; color: #f44336; border: 1.5px solid #f44336; box-shadow: 0 0 10px #f4433655; }
+  .btn-mic-off { background: #0a2a14; color: #00e676; border: 1.5px solid #00e676; box-shadow: 0 0 10px #00e67644; }
+  .btn-ai { flex: 1; padding: 10px 0; border-radius: 6px; font-weight: bold; font-size: 13px; letter-spacing: 1px; }
+  .btn-ai-on { background: #1a0a2a; color: #bb86fc; border: 1.5px solid #7c4dff; box-shadow: 0 0 10px #7c4dff44; }
+  .btn-ai-off { background: #111; color: #5a6370; border: 1.5px solid #1e2530; }
+  .error-box { background: #2a0a0a; border: 1px solid #f44336; border-radius: 6px; padding: 8px 12px; margin-bottom: 12px; font-size: 12px; color: #f44336; }
+  .level-label { font-size: 10px; color: #5a6370; margin-bottom: 4px; letter-spacing: 2px; }
+  .level-bar-bg { height: 6px; background: #1e2530; border-radius: 3px; overflow: hidden; margin-bottom: 12px; }
+  .level-bar { height: 100%; border-radius: 3px; transition: width 0.05s; }
+  .panel { background: #111418; border: 1px solid #1e2530; border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; }
+  .panel-label { font-size: 10px; color: #5a6370; letter-spacing: 2px; margin-bottom: 8px; }
+  .source-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  .src-btn { padding: 5px 10px; border-radius: 4px; font-size: 11px; font-family: 'Courier New', monospace; cursor: pointer; border: 1.5px solid #1e2530; background: #0a0c0e; color: #5a6370; }
+  .src-btn-active { font-weight: bold; }
+  .src-hint { font-size: 10px; color: #5a6370; margin-top: 6px; }
+  .tabs { display: flex; gap: 0; margin-bottom: 12px; background: #111418; border-radius: 8px; padding: 3px; border: 1px solid #1e2530; }
+  .tab { flex: 1; padding: 7px 0; border: none; border-radius: 6px; font-family: 'Courier New', monospace; font-size: 11px; cursor: pointer; }
+  .tab-active { background: #2979ff; color: #fff; font-weight: bold; }
+  .tab-inactive { background: transparent; color: #5a6370; }
+  /* RTA */
+  .rta-bars { display: flex; gap: 3px; align-items: flex-end; height: 120px; }
+  .rta-col { flex: 1; display: flex; flex-direction: column; align-items: center; }
+  .rta-bar { width: 100%; border-radius: 2px 2px 0 0; min-height: 1px; transition: height 0.04s; }
+  .rta-labels { display: flex; gap: 3px; margin-top: 6px; }
+  .rta-lbl { flex: 1; text-align: center; font-size: 8px; color: #5a6370; }
+  .rta-ref { display: flex; justify-content: space-between; margin-top: 10px; font-size: 9px; }
+  .diag-row { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid #1e2530; }
+  .diag-row:last-child { border-bottom: none; }
+  .diag-icon { font-size: 14px; }
+  .diag-msg { font-size: 11px; }
+  /* EQ */
+  .eq-header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .eq-emoji { font-size: 20px; }
+  .eq-name { font-size: 14px; font-weight: bold; }
+  .eq-desc { font-size: 10px; color: #5a6370; }
+  .hpf-row { background: #1a1a1a; border-radius: 6px; padding: 6px 10px; margin-bottom: 8px; display: flex; justify-content: space-between; }
+  .hpf-label { font-size: 11px; color: #5a6370; }
+  .hpf-val { font-size: 11px; color: #ffd600; font-weight: bold; }
+  .eq-band { display: flex; align-items: center; gap: 8px; padding: 7px 10px; margin-bottom: 4px; border-radius: 6px; }
+  .eq-band-cut { background: #1a0a0a; border: 1px solid #f4433633; }
+  .eq-band-boost { background: #0a1a0a; border: 1px solid #00e67633; }
+  .eq-freq { width: 50px; text-align: right; font-size: 12px; font-weight: bold; color: #ccc; }
+  .eq-bar-bg { flex: 1; height: 4px; background: #1e2530; border-radius: 2px; position: relative; }
+  .eq-bar-fill { position: absolute; top: 0; height: 100%; border-radius: 2px; }
+  .eq-db { width: 40px; text-align: center; font-size: 12px; font-weight: bold; }
+  .eq-reason { font-size: 9px; color: #5a6370; flex: 1.5; }
+  .comp-box { background: #0a0a1a; border-radius: 6px; padding: 8px 10px; margin-top: 8px; }
+  .comp-label { font-size: 10px; color: #5a6370; margin-bottom: 3px; }
+  .comp-val { font-size: 11px; color: #bb86fc; }
+  .gate-val { font-size: 11px; color: #64ffda; }
+  /* IA */
+  .ai-empty { padding: 20px; text-align: center; }
+  .ai-emoji { font-size: 24px; margin-bottom: 8px; }
+  .ai-empty-txt { font-size: 12px; color: #5a6370; margin-bottom: 12px; }
+  .ai-block { background: #111418; border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; }
+  .ai-resumo-label { font-size: 10px; color: #5a6370; margin-bottom: 6px; letter-spacing: 2px; }
+  .ai-resumo { font-size: 13px; color: #bb86fc; font-weight: bold; }
+  .ai-prob-label { font-size: 10px; color: #5a6370; margin-bottom: 6px; letter-spacing: 2px; }
+  .ai-prob { font-size: 11px; color: #ff6d00; padding: 3px 0; }
+  .ai-eq-row { display: flex; gap: 8px; padding: 6px 8px; margin-bottom: 4px; border-radius: 5px; }
+  .ai-eq-cut { background: #1a0a0a; }
+  .ai-eq-boost { background: #0a1a0a; }
+  .ai-eq-band { font-size: 11px; font-weight: bold; color: #ccc; width: 55px; }
+  .ai-eq-db-cut { font-size: 11px; font-weight: bold; color: #f44336; width: 45px; }
+  .ai-eq-db-boost { font-size: 11px; font-weight: bold; color: #00e676; width: 45px; }
+  .ai-eq-reason { font-size: 10px; color: #5a6370; }
+  .ai-dica { background: #0a1a0a; border: 1px solid #00e67644; border-radius: 8px; padding: 10px 14px; }
+  .ai-dica-label { font-size: 10px; color: #5a6370; margin-bottom: 4px; }
+  .ai-dica-txt { font-size: 11px; color: #00e676; }
+  /* X32 */
+  .x32-row { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid #1e2530; font-size: 11px; }
+  .x32-row:last-child { border-bottom: none; }
+  .x32-key { color: #5a6370; }
+  .x32-val { color: #ffd600; }
+  .x32-ch-row { display: flex; gap: 10px; padding: 5px 0; border-bottom: 1px solid #1e2530; align-items: center; }
+  .x32-ch-row:last-child { border-bottom: none; }
+  .x32-ch { font-size: 11px; font-weight: bold; width: 70px; }
+  .x32-ch-desc { font-size: 11px; color: #c8d0d8; }
+  .x32-tip { background: #0a1a0a; border: 1px solid #00e67633; border-radius: 8px; padding: 10px 14px; }
+  .footer { margin-top: 16px; text-align: center; font-size: 9px; color: #5a6370; line-height: 1.8; }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <div>
+    <div class="header-sub">Behringer X32</div>
+    <div class="header-title">⚡ Church Audio Analyzer</div>
+  </div>
+  <div class="header-status">
+    <div class="header-status-label">STATUS</div>
+    <div id="statusLabel" class="status-off">○ OFF</div>
+  </div>
+</div>
+
+<div class="content">
+  <!-- Controles -->
+  <div class="btn-row">
+    <button id="btnMic" class="btn-mic btn-mic-off" onclick="toggleMic()">▶ INICIAR MIC</button>
+    <button id="btnAI" class="btn-ai btn-ai-off" onclick="runAI()" disabled>🤖 ANALISAR IA</button>
+  </div>
+
+  <div id="errorBox" style="display:none" class="error-box"></div>
+
+  <!-- Nível de entrada -->
+  <div id="levelSection" style="display:none">
+    <div class="level-label">INPUT LEVEL</div>
+    <div class="level-bar-bg">
+      <div id="levelBar" class="level-bar" style="width:0%;background:#00e676"></div>
+    </div>
+  </div>
+
+  <!-- Fonte detectada -->
+  <div class="panel">
+    <div class="panel-label">FONTE DETECTADA</div>
+    <div class="source-btns" id="sourceBtns"></div>
+    <div class="src-hint" id="srcHint">Inicie o microfone para detecção automática.</div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab tab-active" onclick="setTab('rta')" id="tab-rta">📊 RTA</button>
+    <button class="tab tab-inactive" onclick="setTab('eq')" id="tab-eq">🎚 EQ</button>
+    <button class="tab tab-inactive" onclick="setTab('ia')" id="tab-ia">🤖 IA</button>
+    <button class="tab tab-inactive" onclick="setTab('x32')" id="tab-x32">📋 X32</button>
+  </div>
+
+  <!-- Tab RTA -->
+  <div id="pane-rta">
+    <div class="panel">
+      <div class="panel-label">ANALISADOR RTA — TEMPO REAL</div>
+      <div class="rta-bars" id="rtaBars"></div>
+      <div class="rta-labels" id="rtaLabels"></div>
+      <div class="rta-ref">
+        <span style="color:#ff6d00">◀ GRAVE</span>
+        <span style="color:#ffd600">MÉDIO ▶</span>
+        <span style="color:#2979ff">◀ AGUDO ▶</span>
+      </div>
+    </div>
+    <div class="panel" id="diagPanel">
+      <div class="panel-label">DIAGNÓSTICO</div>
+      <div style="font-size:11px;color:#5a6370">Inicie o microfone para análise...</div>
+    </div>
+  </div>
+
+  <!-- Tab EQ -->
+  <div id="pane-eq" style="display:none">
+    <div id="eqContent">
+      <div class="panel" style="text-align:center;color:#5a6370;font-size:12px;padding:20px">
+        Selecione ou aguarde detecção da fonte para ver sugestões de EQ.
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab IA -->
+  <div id="pane-ia" style="display:none">
+    <div class="panel ai-empty" id="aiEmpty">
+      <div class="ai-emoji">🤖</div>
+      <div class="ai-empty-txt">Clique em "ANALISAR IA" para obter diagnóstico personalizado baseado no espectro captado em tempo real.</div>
+      <div style="font-size:10px;color:#5a6370">Requer fonte detectada ou selecionada</div>
+    </div>
+    <div id="aiLoading" style="display:none" class="panel" style="text-align:center;padding:30px">
+      <div style="font-size:24px;margin-bottom:8px">⏳</div>
+      <div style="font-size:12px;color:#ffd600">Analisando espectro com IA...</div>
+    </div>
+    <div id="aiResult" style="display:none"></div>
+  </div>
+
+  <!-- Tab X32 -->
+  <div id="pane-x32" style="display:none">
+    <div class="panel">
+      <div class="panel-label">CONFIGURAÇÃO X32 / X AIR</div>
+      <div style="font-size:11px;color:#c8d0d8;line-height:1.7">Para conectar via OSC (Wi-Fi/Ethernet), coloque o console e o celular na mesma rede.</div>
+    </div>
+    <div class="panel">
+      <div class="panel-label">PROTOCOLO OSC</div>
+      <div class="x32-row"><span class="x32-key">Endereço IP</span><span class="x32-val">192.168.1.XXX</span></div>
+      <div class="x32-row"><span class="x32-key">Porta UDP</span><span class="x32-val">10023</span></div>
+      <div class="x32-row"><span class="x32-key">Protocolo</span><span class="x32-val">OSC / UDP</span></div>
+      <div class="x32-row"><span class="x32-key">App oficial</span><span class="x32-val">X32-Mix (iOS/Android)</span></div>
+    </div>
+    <div class="panel">
+      <div class="panel-label">CANAIS SUGERIDOS X32</div>
+      <div class="x32-ch-row"><span class="x32-ch" style="color:#2979ff">Ch 01–04</span><span class="x32-ch-desc">Microfones de voz</span></div>
+      <div class="x32-ch-row"><span class="x32-ch" style="color:#8d6e63">Ch 05–06</span><span class="x32-ch-desc">Violão / DI Acústico</span></div>
+      <div class="x32-ch-row"><span class="x32-ch" style="color:#9c27b0">Ch 07–08</span><span class="x32-ch-desc">Teclado L/R</span></div>
+      <div class="x32-ch-row"><span class="x32-ch" style="color:#ff6d00">Ch 09–10</span><span class="x32-ch-desc">Guitarra</span></div>
+      <div class="x32-ch-row"><span class="x32-ch" style="color:#00e676">Ch 11–12</span><span class="x32-ch-desc">Baixo / DI Baixo</span></div>
+      <div class="x32-ch-row"><span class="x32-ch" style="color:#f44336">Ch 13–16</span><span class="x32-ch-desc">Bateria (kit)</span></div>
+    </div>
+    <div class="x32-tip">
+      <div style="font-size:10px;color:#5a6370;margin-bottom:4px">💡 DICA</div>
+      <div style="font-size:11px;color:#00e676;line-height:1.6">Use o app <strong>X32-Mix</strong> da Behringer (gratuito) para controle remoto completo. Este analisador complementa com análise espectral e sugestões de EQ por IA.</div>
+    </div>
+  </div>
+
+  <div class="footer">
+    CHURCH AUDIO ANALYZER v1.0<br>
+    Para melhor precisão, use microfone de medição<br>
+    (Behringer ECM8000 / Dayton iMM-6)
+  </div>
+</div>
+
+<script>
+// ── Dados ────────────────────────────────────────────────────────────────────
+const PRESETS = {
+  "Voz Masculina": {
+    emoji:"🎤", desc:"Voz grave, encorpada", color:"#2979ff", hpf:"100 Hz",
+    compressor:"3:1 | Ataque 10ms | Release 80ms | Threshold -18dBu",
+    gate:"Threshold -40dBu | Ataque 1ms",
+    eq:[
+      {band:"80 Hz",action:"cut",db:-4,reason:"Reduz bumbum e efeito caixa"},
+      {band:"180 Hz",action:"cut",db:-3,reason:"Remove abafamento/muddiness"},
+      {band:"400 Hz",action:"cut",db:-2,reason:"Limpa 'nariz' excessivo"},
+      {band:"2.5 kHz",action:"boost",db:2,reason:"Presença e inteligibilidade"},
+      {band:"3.5 kHz",action:"boost",db:2,reason:"Clareza da voz"},
+      {band:"6 kHz",action:"cut",db:-2,reason:"Reduz sibilância excessiva"},
+      {band:"10 kHz",action:"boost",db:1.5,reason:"Ar e brilho sutil"},
+    ]
+  },
+  "Voz Feminina": {
+    emoji:"🎵", desc:"Voz aguda, cristalina", color:"#e91e8c", hpf:"120 Hz",
+    compressor:"3:1 | Ataque 8ms | Release 60ms | Threshold -16dBu",
+    gate:"Threshold -42dBu | Ataque 0.5ms",
+    eq:[
+      {band:"100 Hz",action:"cut",db:-5,reason:"Remove excesso de grave"},
+      {band:"250 Hz",action:"cut",db:-2,reason:"Limpa 'boxiness'"},
+      {band:"500 Hz",action:"cut",db:-1.5,reason:"Reduz médio agressivo"},
+      {band:"3 kHz",action:"boost",db:2,reason:"Presença e inteligibilidade"},
+      {band:"4 kHz",action:"boost",db:3,reason:"Clareza feminina característica"},
+      {band:"8 kHz",action:"boost",db:1.5,reason:"Brilho e ar"},
+    ]
+  },
+  "Pastor/Pregação": {
+    emoji:"✝️", desc:"Fala clara, dinâmica", color:"#ff9800", hpf:"120 Hz",
+    compressor:"4:1 | Ataque 15ms | Release 100ms | Threshold -14dBu",
+    gate:"Threshold -38dBu | Ataque 2ms",
+    eq:[
+      {band:"80 Hz",action:"cut",db:-6,reason:"Elimina retumbo do ambiente"},
+      {band:"200 Hz",action:"cut",db:-3,reason:"Remove abafamento"},
+      {band:"1 kHz",action:"boost",db:1.5,reason:"Inteligibilidade da fala"},
+      {band:"2.5 kHz",action:"boost",db:3,reason:"Presença e clareza"},
+      {band:"5 kHz",action:"cut",db:-1.5,reason:"Suaviza agressividade"},
+      {band:"8 kHz",action:"boost",db:1,reason:"Ar e naturalidade"},
+    ]
+  },
+  "Violão": {
+    emoji:"🎸", desc:"Violão acústico", color:"#8d6e63", hpf:"90 Hz",
+    compressor:"2.5:1 | Ataque 20ms | Release 150ms | Threshold -20dBu",
+    gate:"Threshold -50dBu | Ataque 1ms",
+    eq:[
+      {band:"80 Hz",action:"cut",db:-6,reason:"Remove retumbo"},
+      {band:"120 Hz",action:"cut",db:-3,reason:"Limpa grave excessivo"},
+      {band:"300 Hz",action:"cut",db:-2,reason:"Remove 'nariz' de caixa"},
+      {band:"1.5 kHz",action:"boost",db:1.5,reason:"Corpo e ataque"},
+      {band:"5 kHz",action:"boost",db:2,reason:"Presença da palheta"},
+      {band:"8 kHz",action:"boost",db:3,reason:"Brilho e ar das cordas"},
+      {band:"12 kHz",action:"boost",db:2,reason:"Ar e naturalidade"},
+    ]
+  },
+  "Teclado": {
+    emoji:"🎹", desc:"Teclado/Piano digital", color:"#9c27b0", hpf:"80 Hz",
+    compressor:"2:1 | Ataque 30ms | Release 200ms | Threshold -22dBu",
+    gate:null,
+    eq:[
+      {band:"60 Hz",action:"cut",db:-4,reason:"Reduz frequência de palco"},
+      {band:"150 Hz",action:"cut",db:-2,reason:"Limpa médio-grave"},
+      {band:"800 Hz",action:"cut",db:-1.5,reason:"Remove 'plasticidade'"},
+      {band:"2 kHz",action:"boost",db:1.5,reason:"Presença dos harmônicos"},
+      {band:"6 kHz",action:"boost",db:2,reason:"Brilho e definição"},
+      {band:"10 kHz",action:"boost",db:2,reason:"Ar e naturalidade"},
+    ]
+  }
+};
+
+const RTA_LABELS = ["31","63","125","250","500","1k","2k","4k","8k","16k"];
+const RTA_FREQS  = [31,63,125,250,500,1000,2000,4000,8000,16000];
+
+// ── Estado ───────────────────────────────────────────────────────────────────
+let listening = false;
+let audioCtx, analyser, stream;
+let rafId;
+let smoothBands = new Array(10).fill(0);
+let peakBands   = new Array(10).fill(0);
+let peakTimes   = new Array(10).fill(0);
+let frameCount  = 0;
+let detectedSrc = null;
+let lockedSrc   = null;
+let lastSmooth  = new Array(10).fill(0);
+
+// ── Inicializa UI ────────────────────────────────────────────────────────────
+(function init() {
+  // Barras RTA
+  const bars = document.getElementById('rtaBars');
+  const lbls = document.getElementById('rtaLabels');
+  RTA_LABELS.forEach((l, i) => {
+    const col = document.createElement('div');
+    col.className = 'rta-col';
+    col.style.flex = '1';
+    col.style.display = 'flex';
+    col.style.flexDirection = 'column';
+    col.style.alignItems = 'center';
+    col.style.height = '120px';
+    col.style.justifyContent = 'flex-end';
+
+    const peak = document.createElement('div');
+    peak.id = 'peak'+i;
+    peak.style.cssText = 'width:100%;height:2px;background:transparent;border-radius:1px;flex-shrink:0;';
+
+    const bar = document.createElement('div');
+    bar.id = 'bar'+i;
+    bar.className = 'rta-bar';
+    bar.style.cssText = 'width:100%;height:1px;background:#00703a;border-radius:2px 2px 0 0;';
+
+    col.appendChild(peak);
+    col.appendChild(bar);
+    bars.appendChild(col);
+
+    const lbl = document.createElement('div');
+    lbl.className = 'rta-lbl';
+    lbl.textContent = l;
+    lbls.appendChild(lbl);
+  });
+
+  // Botões de fonte
+  const btnContainer = document.getElementById('sourceBtns');
+  Object.entries(PRESETS).forEach(([name, p]) => {
+    const btn = document.createElement('button');
+    btn.className = 'src-btn';
+    btn.id = 'srcbtn-' + name;
+    btn.innerHTML = p.emoji + ' ' + name;
+    btn.onclick = () => toggleLock(name);
+    btnContainer.appendChild(btn);
+  });
+})();
+
+// ── Mic ──────────────────────────────────────────────────────────────────────
+async function toggleMic() {
+  if (listening) { stopMic(); return; }
+  await startMic();
+}
+
+async function startMic() {
+  const errBox = document.getElementById('errorBox');
+  errBox.style.display = 'none';
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+    });
+  } catch(e) {
+    errBox.textContent = '⚠ Permissão de microfone negada. Verifique as permissões do navegador e tente novamente.';
+    errBox.style.display = 'block';
+    return;
+  }
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000 });
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 4096;
+  analyser.smoothingTimeConstant = 0.3;
+  const src = audioCtx.createMediaStreamSource(stream);
+  src.connect(analyser);
+  listening = true;
+  document.getElementById('btnMic').textContent = '⏹ PARAR';
+  document.getElementById('btnMic').className = 'btn-mic btn-mic-on';
+  document.getElementById('statusLabel').textContent = '● AO VIVO';
+  document.getElementById('statusLabel').className = 'status-on';
+  document.getElementById('levelSection').style.display = 'block';
+  loop();
+}
+
+function stopMic() {
+  if (rafId) cancelAnimationFrame(rafId);
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  if (audioCtx) audioCtx.close();
+  listening = false;
+  smoothBands = new Array(10).fill(0);
+  peakBands   = new Array(10).fill(0);
+  document.getElementById('btnMic').textContent = '▶ INICIAR MIC';
+  document.getElementById('btnMic').className = 'btn-mic btn-mic-off';
+  document.getElementById('statusLabel').textContent = '○ OFF';
+  document.getElementById('statusLabel').className = 'status-off';
+  document.getElementById('levelSection').style.display = 'none';
+  document.getElementById('levelBar').style.width = '0%';
+  for(let i=0;i<10;i++){
+    document.getElementById('bar'+i).style.height = '1px';
+    document.getElementById('peak'+i).style.background = 'transparent';
+  }
+  setDetected(null);
+}
+
+// ── Loop de análise ──────────────────────────────────────────────────────────
+function loop() {
+  const buf = new Float32Array(analyser.frequencyBinCount);
+  function tick() {
+    rafId = requestAnimationFrame(tick);
+    analyser.getFloatFrequencyData(buf);
+    const sr = audioCtx.sampleRate;
+    const binSize = sr / (buf.length * 2);
+    const bands = RTA_FREQS.map((freq, i) => {
+      const next = RTA_FREQS[i+1] || freq*2;
+      const s = Math.floor(freq/binSize);
+      const e = Math.min(Math.floor(next/binSize), buf.length-1);
+      let sum=0, cnt=0;
+      for(let b=s;b<=e;b++){ sum+=buf[b]; cnt++; }
+      const avg = cnt>0 ? sum/cnt : -100;
+      return Math.max(0, Math.min(100, (avg+100)*1.2));
+    });
+
+    // Suavização
+    smoothBands = smoothBands.map((s,i) => s*0.75 + bands[i]*0.25);
+
+    // Peak hold
+    const now = Date.now();
+    peakBands = peakBands.map((p,i) => {
+      if(smoothBands[i] >= p){ peakTimes[i]=now; return smoothBands[i]; }
+      if(now - peakTimes[i] > 1500) return Math.max(0, p-0.5);
+      return p;
+    });
+
+    // Nível geral
+    const rms = smoothBands.reduce((a,v)=>a+v,0)/10;
+    const lvl = Math.min(100,rms);
+    const lb = document.getElementById('levelBar');
+    lb.style.width = lvl+'%';
+    lb.style.background = lvl>85?'#f44336':lvl>65?'#ff6d00':'#00e676';
+
+    // Atualiza barras
+    for(let i=0;i<10;i++){
+      const v = smoothBands[i];
+      const bar = document.getElementById('bar'+i);
+      bar.style.height = Math.max(1,v*1.1)+'px';
+      bar.style.maxHeight = '120px';
+      bar.style.background = v>85?'#f44336':v>70?'#ff6d00':v>40?'#00e676':'#00703a';
+      bar.style.boxShadow = v>50?`0 0 6px ${v>85?'#f44336':v>70?'#ff6d00':'#00e676'}88`:'none';
+
+      const pk = document.getElementById('peak'+i);
+      pk.style.background = peakBands[i]>5?'#ffd600':'transparent';
+      const pkPx = Math.round((1 - peakBands[i]/100)*106);
+      pk.style.marginBottom = pkPx+'px';
+    }
+
+    // Detecção e diagnóstico a cada 15 frames
+    frameCount++;
+    if(frameCount%15===0){
+      lastSmooth = [...smoothBands];
+      const src = guessSource(smoothBands);
+      if(src !== detectedSrc && !lockedSrc) setDetected(src);
+      else if(!lockedSrc) setDetected(src);
+      renderDiag(smoothBands, lockedSrc||detectedSrc);
+    }
+  }
+  tick();
+}
+
+// ── Detecção de fonte ────────────────────────────────────────────────────────
+function guessSource(b) {
+  const [b31,b63,b125,b250,b500,b1k,b2k,b4k,b8k,b16k] = b;
+  const low = (b31+b63+b125)/3;
+  const mid = (b250+b500+b1k)/3;
+  const hi  = (b2k+b4k+b8k+b16k)/4;
+  const total = (low+mid+hi)/3;
+  if(total<8) return null;
+  if(hi>mid*1.3 && mid>low*0.8 && b8k>50) return "Teclado";
+  if(hi>55 && low<35 && b8k>b250) return "Violão";
+  if(mid>low && mid>hi){
+    if(hi>40 && b4k>b250) return "Voz Feminina";
+    if(mid>55 && hi<40) return "Pastor/Pregação";
+    return "Voz Masculina";
+  }
+  return "Voz Masculina";
+}
+
+function setDetected(src) {
+  detectedSrc = src;
+  updateSourceBtns();
+  if(!lockedSrc && src) {
+    document.getElementById('srcHint').innerHTML = `● Auto: <span style="color:${PRESETS[src]?.color||'#00e676'}">${src}</span> — clique para fixar`;
+    document.getElementById('btnAI').disabled = false;
+    document.getElementById('btnAI').className = 'btn-ai btn-ai-on';
+    renderEQ(src);
+  } else if(!src && !lockedSrc) {
+    document.getElementById('srcHint').textContent = 'Aguardando sinal de áudio...';
+    document.getElementById('btnAI').disabled = true;
+    document.getElementById('btnAI').className = 'btn-ai btn-ai-off';
+  }
+}
+
+function toggleLock(name) {
+  if(lockedSrc===name){ lockedSrc=null; } else { lockedSrc=name; }
+  updateSourceBtns();
+  if(lockedSrc){
+    document.getElementById('srcHint').innerHTML = `🔒 Fixado: <span style="color:${PRESETS[lockedSrc].color}">${lockedSrc}</span>`;
+    document.getElementById('btnAI').disabled = false;
+    document.getElementById('btnAI').className = 'btn-ai btn-ai-on';
+    renderEQ(lockedSrc);
+  } else {
+    document.getElementById('srcHint').textContent = 'Auto — clique em uma fonte para fixar';
+    renderEQ(detectedSrc);
+  }
+}
+
+function updateSourceBtns() {
+  Object.entries(PRESETS).forEach(([name,p]) => {
+    const btn = document.getElementById('srcbtn-'+name);
+    const isLocked = lockedSrc===name;
+    const isDetected = detectedSrc===name && !lockedSrc;
+    btn.style.background = isLocked ? p.color+'33' : isDetected ? p.color+'22' : '#0a0c0e';
+    btn.style.color = (isLocked||isDetected) ? p.color : '#5a6370';
+    btn.style.borderColor = isLocked ? p.color : isDetected ? p.color+'88' : '#1e2530';
+    btn.style.fontWeight = isLocked ? 'bold' : 'normal';
+  });
+}
+
+// ── Diagnósticos ─────────────────────────────────────────────────────────────
+function renderDiag(b, src) {
+  const [,, b125, b250,,b1k, b2k, b4k, b8k] = b;
+  const msgs = [];
+  if(b125>70) msgs.push({t:'warning',m:'Excesso de grave (125 Hz) — som abafado'});
+  if(b250>65) msgs.push({t:'warning',m:'Médio-grave excessivo (250 Hz) — muddiness'});
+  if(b1k<30)  msgs.push({t:'info',m:'Médios baixos — voz pode soar distante'});
+  if((b2k+b4k)<50 && src && src.includes('Voz')) msgs.push({t:'alert',m:'Voz abafada — aumente entre 2,5–4 kHz'});
+  if(b8k<25)  msgs.push({t:'info',m:'Agudos fracos — som sem brilho'});
+  if(b8k>75)  msgs.push({t:'warning',m:'Sibilância alta (8 kHz) — reduzir para conforto'});
+  if(msgs.length===0) msgs.push({t:'ok',m:'Espectro balanceado ✓'});
+
+  const icons = {ok:'✅',alert:'🔴',warning:'🟡',info:'🔵'};
+  const colors = {ok:'#00e676',alert:'#f44336',warning:'#ff6d00',info:'#2979ff'};
+  const dp = document.getElementById('diagPanel');
+  dp.innerHTML = '<div class="panel-label">DIAGNÓSTICO</div>' +
+    msgs.map(d=>`<div class="diag-row"><span class="diag-icon">${icons[d.t]}</span><span class="diag-msg" style="color:${colors[d.t]}">${d.m}</span></div>`).join('');
+}
+
+// ── EQ ───────────────────────────────────────────────────────────────────────
+function renderEQ(src) {
+  const ec = document.getElementById('eqContent');
+  if(!src || !PRESETS[src]){ ec.innerHTML='<div class="panel" style="text-align:center;color:#5a6370;font-size:12px;padding:20px">Selecione ou aguarde detecção da fonte para ver sugestões de EQ.</div>'; return; }
+  const p = PRESETS[src];
+  let html = `<div class="panel" style="border-color:${p.color}44">
+    <div class="eq-header"><span class="eq-emoji">${p.emoji}</span><div><div class="eq-name" style="color:${p.color}">${src}</div><div class="eq-desc">${p.desc}</div></div></div>
+    <div class="hpf-row"><span class="hpf-label">HPF (High Pass)</span><span class="hpf-val">↑ ${p.hpf}</span></div>`;
+  p.eq.forEach(s => {
+    const cls = s.action==='cut' ? 'eq-band-cut' : 'eq-band-boost';
+    const col = s.action==='cut' ? '#f44336' : '#00e676';
+    const pct = Math.abs(s.db)/6*100;
+    const side = s.action==='cut' ? 'left:0' : 'right:0';
+    html += `<div class="eq-band ${cls}">
+      <span class="eq-freq">${s.band}</span>
+      <div class="eq-bar-bg"><div class="eq-bar-fill" style="background:${col};width:${pct}%;${side}"></div></div>
+      <span class="eq-db" style="color:${col}">${s.action==='cut'?'':'+'}${s.db} dB</span>
+      <span class="eq-reason">${s.reason}</span>
+    </div>`;
+  });
+  html += `<div class="comp-box"><div class="comp-label">COMPRESSOR X32</div><div class="comp-val">${p.compressor}</div></div>`;
+  if(p.gate) html += `<div class="comp-box" style="margin-top:6px"><div class="comp-label">GATE / EXPANDER</div><div class="gate-val">${p.gate}</div></div>`;
+  html += '</div>';
+  ec.innerHTML = html;
+}
+
+// ── IA ───────────────────────────────────────────────────────────────────────
+async function runAI() {
+  const src = lockedSrc || detectedSrc;
+  if(!src) return;
+  document.getElementById('aiEmpty').style.display = 'none';
+  document.getElementById('aiResult').style.display = 'none';
+  document.getElementById('aiLoading').style.display = 'block';
+  setTab('ia');
+
+  const bandDesc = RTA_LABELS.map((l,i)=>`${l}Hz: ${Math.round(lastSmooth[i])}%`).join(', ');
+  const prompt = `Você é um engenheiro de som experiente em sonorização de igrejas evangélicas brasileiras.
+
+Analise este espectro RTA captado em tempo real e dê recomendações específicas para a mesa Behringer X32:
+Fonte detectada: ${src}
+Bandas RTA (0-100%): ${bandDesc}
+
+Responda SOMENTE em JSON válido, sem texto extra, sem markdown, sem blocos de código:
+{"resumo":"frase curta diagnóstico","problemas":["problema 1","problema 2"],"eq":[{"banda":"freq","acao":"cortar ou aumentar","db":numero,"motivo":"razão"}],"compressor":"configuração recomendada","dica_extra":"dica prática para igreja"}`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        model:'claude-sonnet-4-6', max_tokens:1000,
+        messages:[{role:'user',content:prompt}]
+      })
+    });
+    const data = await res.json();
+    const text = (data.content||[]).map(c=>c.text||'').join('');
+    const clean = text.replace(/```json|```/g,'').trim();
+    let ai;
+    try { ai = JSON.parse(clean); } catch{ ai = {resumo:text,problemas:[],eq:[],compressor:'',dica_extra:''}; }
+    renderAI(ai);
+  } catch(e) {
+    renderAI({resumo:'Erro ao conectar com a IA. Verifique sua conexão.',problemas:[],eq:[],compressor:'',dica_extra:''});
+  }
+  document.getElementById('aiLoading').style.display = 'none';
+}
+
+function renderAI(ai) {
+  let html = '';
+  html += `<div class="ai-block" style="border:1px solid #7c4dff44"><div class="ai-resumo-label">RESUMO DO DIAGNÓSTICO</div><div class="ai-resumo">${ai.resumo}</div></div>`;
+  if(ai.problemas&&ai.problemas.length){
+    html += `<div class="ai-block" style="border:1px solid #ff6d0044"><div class="ai-prob-label">PROBLEMAS IDENTIFICADOS</div>${ai.problemas.map(p=>`<div class="ai-prob">🔶 ${p}</div>`).join('')}</div>`;
+  }
+  if(ai.eq&&ai.eq.length){
+    html += `<div class="ai-block" style="border:1px solid #1e2530"><div class="ai-prob-label" style="margin-bottom:8px">AJUSTES DE EQ SUGERIDOS</div>`;
+    ai.eq.forEach(e=>{
+      const cut = e.acao&&e.acao.includes('cortar');
+      html += `<div class="ai-eq-row ${cut?'ai-eq-cut':'ai-eq-boost'}">
+        <span class="ai-eq-band">${e.banda}</span>
+        <span class="${cut?'ai-eq-db-cut':'ai-eq-db-boost'}">${cut?'-':'+'}${Math.abs(e.db)} dB</span>
+        <span class="ai-eq-reason">${e.motivo}</span>
+      </div>`;
+    });
+    html += '</div>';
+  }
+  if(ai.compressor) html += `<div class="ai-block" style="border:1px solid #7c4dff44"><div class="comp-label">COMPRESSOR</div><div class="comp-val">${ai.compressor}</div></div>`;
+  if(ai.dica_extra) html += `<div class="ai-dica"><div class="ai-dica-label">💡 DICA PARA IGREJA</div><div class="ai-dica-txt">${ai.dica_extra}</div></div>`;
+  const res = document.getElementById('aiResult');
+  res.innerHTML = html;
+  res.style.display = 'block';
+}
+
+// ── Tabs ─────────────────────────────────────────────────────────────────────
+function setTab(id) {
+  ['rta','eq','ia','x32'].forEach(t=>{
+    document.getElementById('pane-'+t).style.display = t===id?'block':'none';
+    const btn = document.getElementById('tab-'+t);
+    btn.className = t===id?'tab tab-active':'tab tab-inactive';
+  });
+}
+</script>
+</body>
+</html>
